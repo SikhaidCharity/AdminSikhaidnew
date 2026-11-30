@@ -271,7 +271,6 @@ export default function DonationsPage() {
           // Every ad campaign put together by cause, for the chosen dates, ad source and type. Tap one to list it.
           <div className="adm-campaign-sum">
           <div className="adm-quick-days adm-avg-per" role="group" aria-label="Average per">
-            <span>Average {utmOptions.days === 1 ? 'over 1 day' : `over ${utmOptions.days} days`}:</span>
             {Object.entries(AVG_PER).map(([key, [label]]) => (
               <button key={key} type="button" aria-pressed={avgPer === key} onClick={() => setAvgPer(key)}>{label}</button>
             ))}
