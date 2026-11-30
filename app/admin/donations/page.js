@@ -61,6 +61,8 @@ export default function DonationsPage() {
   // When the page opened: the quick date buttons count back from it.
   const [now] = useState(() => Date.now());
   const [perPage, setPerPage] = useState(25);
+  // Campaign table: average per day, week or month over the chosen dates.
+  const [avgPer, setAvgPer] = useState('day');
   const [open, setOpen] = useState(null);
   const [sending, setSending] = useState(null);
   const sync = useLiveSync(reload);
@@ -112,6 +114,12 @@ export default function DonationsPage() {
       return !(from && day < from) && !(to && day > to);
     };
     const base = all.filter((d) => filter.test(d.utm || {}) && inDates(d));
+    // How many days the chosen dates cover (up to today), for the averages per day, week and month.
+    // With no start date, counting starts from the first donation in the list.
+    const today = dayOf(new Date(now));
+    const first = from || base.reduce((min, d) => { const day = dayOf(d.createdAt); return day && (!min || day < min) ? day : min; }, '');
+    const last = to && to < today ? to : today;
+    const days = first ? Math.max(1, Math.round((new Date(`${last}T12:00:00`) - new Date(`${first}T12:00:00`)) / DAY) + 1) : 1;
     const groups = new Map();
     base.forEach((d) => {
       const name = d.utm?.utm_campaign;
@@ -132,8 +140,13 @@ export default function DonationsPage() {
       groups: [...groups].sort((x, y) => (x[0] === 'Other') - (y[0] === 'Other') || y[1].n - x[1].n)
         .map(([name, g]) => ({ name, n: g.n, amount: g.amount, names: [...g.names].sort((x, y) => y[1] - x[1]) })),
       types: [...types].sort((x, y) => y[1] - x[1]),
+      days,
     };
-  }, [all, utmFilter, utmCampaign, utmType, from, to, view.utm]);
+  }, [all, utmFilter, utmCampaign, utmType, from, to, now, view.utm]);
+  // Per week and per month divide by the weeks or months the dates cover, never less than one, so a
+  // 10-day range shows its real total per month rather than a guess for the whole month.
+  const AVG_PER = { day: ['Per day', 1], week: ['Per week', 7], month: ['Per month', 30] };
+  const periods = Math.max(1, utmOptions.days / AVG_PER[avgPer][1]);
   const campaignPicks = utmOptions.groups.flatMap((g) => [`g:${g.name}`, ...g.names.map(([v]) => `c:${v}`)]);
   const last30 = sourceRows.filter((d) => new Date(d.createdAt).getTime() >= new Date().getTime() - 30 * DAY);
   const filterName = [
@@ -179,6 +192,7 @@ export default function DonationsPage() {
           ...(view.amount
             ? [
                 { label: 'Total Amount', value: inr(sum(rows, 'grandTotal')), hint: `${period} · ${filterName}`, icon: 'rupee' },
+                { label: 'Average Donation', value: inr(rows.length ? Math.round(sum(rows, 'grandTotal') / rows.length) : 0), hint: `${period} · ${filterName}`, icon: 'rupee' },
                 { label: 'SikhAid Support Earned', value: inr(sum(rows, 'tipAmt')), hint: 'Included in Total Amount', icon: 'support' },
                 { label: 'Last 30 Days', value: inr(sum(last30, 'grandTotal')), hint: filterName, icon: 'calendar' },
               ]
@@ -255,13 +269,23 @@ export default function DonationsPage() {
 
         {view.utm && utmOptions.groups.length > 0 && (
           // Every ad campaign put together by cause, for the chosen dates, ad source and type. Tap one to list it.
-          <div className="adm-table-wrap adm-campaign-sum">
+          <div className="adm-campaign-sum">
+          <div className="adm-quick-days adm-avg-per" role="group" aria-label="Average per">
+            <span>Average {utmOptions.days === 1 ? 'over 1 day' : `over ${utmOptions.days} days`}:</span>
+            {Object.entries(AVG_PER).map(([key, [label]]) => (
+              <button key={key} type="button" aria-pressed={avgPer === key} onClick={() => setAvgPer(key)}>{label}</button>
+            ))}
+          </div>
+          <div className="adm-table-wrap">
             <table className="adm-table">
               <thead>
                 <tr>
                   <th>Campaign ({period})</th>
                   <th>Donations</th>
                   {view.amount && <th>Amount</th>}
+                  {view.amount && <th>Avg donation</th>}
+                  <th>Donations {AVG_PER[avgPer][0].toLowerCase()}</th>
+                  {view.amount && <th>Amount {AVG_PER[avgPer][0].toLowerCase()}</th>}
                   <th>Ads</th>
                 </tr>
               </thead>
@@ -277,12 +301,16 @@ export default function DonationsPage() {
                       </td>
                       <td>{g.n.toLocaleString('en-IN')}</td>
                       {view.amount && <td><b>{inr(g.amount)}</b></td>}
+                      {view.amount && <td>{inr(Math.round(g.amount / g.n))}</td>}
+                      <td>{(g.n / periods).toLocaleString('en-IN', { maximumFractionDigits: 1 })}</td>
+                      {view.amount && <td>{inr(Math.round(g.amount / periods))}</td>}
                       <td title={g.names.map(([v]) => v).join('\n')}>{g.names.length}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         )}
 
