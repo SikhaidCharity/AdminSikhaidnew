@@ -7,47 +7,12 @@ import { LoadState, PageHead, Stats, inr, useCollection } from '../_ui/shared';
 import { useAdmin } from '../_ui/AdminGate';
 import { donationView } from '@/lib/admin-sections';
 import { UTM_FILTERS } from '@/lib/utm-filters';
+import { COMPARE_BY, addDays, baseSlug, dayOf, dimOf, longDay, monthName, monthOf, shortDay } from './analytics-data';
+import Report from './Report';
 
-const DAY = 24 * 60 * 60 * 1000;
 // One colour per campaign, in the order they are picked.
 const COLORS = ['#e07b1a', '#3157d5', '#16a34a', '#c2255c', '#7c3aed', '#0e8a9a'];
 const MAX_PICK = COLORS.length;
-
-// "2026-11-18" in the admin's own time zone (matches the Donations page).
-const dayOf = (value) => {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-const monthOf = (day) => day.slice(0, 7);
-const addDays = (day, n) => dayOf(new Date(new Date(`${day}T12:00:00`).getTime() + n * DAY));
-const shortDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const longDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-// Ad copies (langar-sewa-ad-1, …-testing-2) count under their campaign.
-const baseSlug = (slug) => String(slug || '').replace(/-(ad|testing)-?\d+-?$/, '');
-// Ad names as Meta sends them (Langar_Sewa_OT_Test_LP_11102026), easier to read with spaces.
-const tidy = (v) => String(v || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-const NO_TAG = '__none';
-
-// What to compare. Ad campaign, ad, type and source come from the UTM tags of each donation.
-const COMPARE_BY = [
-  { id: 'campaign', label: 'Campaign', hint: 'Langar Sewa, Mission Garmahat…',
-    key: (d) => baseSlug(d.causeSlug) || String(d.cause || 'Other').trim().toLowerCase(), name: (d, key) => String(d.cause || key).trim() },
-  { id: 'adCampaign', label: 'Ad campaign', utm: true, hint: 'Each campaign in Meta / Google Ads',
-    key: (d) => d.utm?.utm_campaign || NO_TAG, name: (d) => (d.utm?.utm_campaign ? tidy(d.utm.utm_campaign) : 'No ad (organic / direct)') },
-  { id: 'ad', label: 'Ad', utm: true, hint: 'Each ad, by its ad ID (utm_content)',
-    key: (d) => d.utm?.utm_content || NO_TAG,
-    name: (d) => (d.utm?.utm_content
-      ? (/^\d{6,}$/.test(d.utm.utm_content) ? `Ad …${d.utm.utm_content.slice(-6)}${d.utm.utm_campaign ? ` · ${tidy(d.utm.utm_campaign)}` : ''}` : tidy(d.utm.utm_content))
-      : 'No ad (organic / direct)') },
-  { id: 'type', label: 'Ad type', utm: true, hint: 'VA, Video, IMG…',
-    key: (d) => d.utm?.utm_medium || NO_TAG, name: (d) => d.utm?.utm_medium || 'No ad (organic / direct)' },
-  { id: 'source', label: 'Ad source', utm: true, hint: 'Meta, Instagram, Google…',
-    key: (d) => String(d.utm?.utm_source || '').toLowerCase() || NO_TAG, name: (d) => d.utm?.utm_source || 'No ad (organic / direct)' },
-];
-
-const dimOf = (id) => COMPARE_BY.find((c) => c.id === id) || COMPARE_BY[0];
 
 const short = (n) => (n >= 100000 ? `${(n / 100000).toFixed(n >= 1000000 ? 0 : 1)}L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
 
@@ -72,6 +37,8 @@ export default function AnalyticsPage() {
   const dim = dimOf(dimId);
   // Within one campaign only (e.g. compare the Langar ads with each other). '' = every campaign.
   const [within, setWithin] = useState('');
+  // Charts, or the full report with every table and the Excel download.
+  const [mode, setMode] = useState('charts');
 
   const { start, end } = useMemo(() => {
     if (range === 'month') {
@@ -182,6 +149,13 @@ export default function AnalyticsPage() {
 
       <section className="adm-panel adm-panel-pad adm-an-controls">
         <div className="adm-an-row">
+          <span className="adm-an-label">View</span>
+          <div className="adm-quick-days" role="group" aria-label="View">
+            <button type="button" aria-pressed={mode === 'charts'} onClick={() => setMode('charts')}>Charts</button>
+            <button type="button" aria-pressed={mode === 'report'} onClick={() => setMode('report')}>Full report</button>
+          </div>
+        </div>
+        <div className="adm-an-row">
           <span className="adm-an-label">Dates</span>
           <div className="adm-quick-days" role="group" aria-label="Dates">
             <button type="button" aria-pressed={range === 'month'} onClick={() => setRange('month')}>Month</button>
@@ -196,7 +170,7 @@ export default function AnalyticsPage() {
           )}
         </div>
         <div className="adm-an-row">
-          {view.amount && (
+          {mode === 'charts' && view.amount && (
             <>
               <span className="adm-an-label">Show</span>
               <div className="adm-quick-days" role="group" aria-label="Show">
@@ -205,11 +179,16 @@ export default function AnalyticsPage() {
               </div>
             </>
           )}
-          <span className="adm-an-label">Graph</span>
-          <div className="adm-quick-days" role="group" aria-label="Graph">
-            <button type="button" aria-pressed={chart === 'line'} onClick={() => setChart('line')}>Line</button>
-            <button type="button" aria-pressed={chart === 'bar'} onClick={() => setChart('bar')}>Bars</button>
-          </div>
+          {mode === 'charts' && (
+            <>
+              <span className="adm-an-label">Graph</span>
+              <div className="adm-quick-days" role="group" aria-label="Graph">
+                <button type="button" aria-pressed={chart === 'line'} onClick={() => setChart('line')}>Line</button>
+                <button type="button" aria-pressed={chart === 'bar'} onClick={() => setChart('bar')}>Bars</button>
+              </div>
+            </>
+          )}
+          {mode === 'report' && canUtm && <span className="adm-an-label">Traffic</span>}
           {canUtm && (
             <select aria-label="Ad source" value={source} onChange={(e) => setSource(e.target.value)}>
               {UTM_FILTERS.filter((f) => f.id === 'all' || !mySources.length || mySources.includes(f.id)).map((f) => (
@@ -218,7 +197,7 @@ export default function AnalyticsPage() {
             </select>
           )}
         </div>
-        {dims.length > 1 && (
+        {mode === 'charts' && dims.length > 1 && (
           <div className="adm-an-row">
             <span className="adm-an-label">Compare by</span>
             <div className="adm-quick-days" role="group" aria-label="Compare by">
@@ -234,6 +213,7 @@ export default function AnalyticsPage() {
             )}
           </div>
         )}
+        {mode === 'charts' && (
         <div className="adm-an-row adm-an-picks">
           <span className="adm-an-label">Compare</span>
           {campaigns.length === 0 && <span className="adm-sub">No donations in these dates</span>}
@@ -247,11 +227,25 @@ export default function AnalyticsPage() {
             );
           })}
         </div>
+        )}
       </section>
 
       <LoadState loading={loading} error={error} onRetry={reload} loadingText="Loading donations..." />
 
-      {items && shown.length > 0 && (
+      {items && mode === 'report' && days.length > 0 && (
+        <Report
+          donations={donations}
+          days={days}
+          dims={dims}
+          showAmount={view.amount}
+          periodText={periodText}
+          sourceText={(UTM_FILTERS.find((f) => f.id === source) || UTM_FILTERS[0]).id === 'all'
+            ? (mySources.length ? `Only ${mySources.map((id) => UTM_FILTERS.find((f) => f.id === id)?.label).filter(Boolean).join(', ')}` : 'All traffic')
+            : UTM_FILTERS.find((f) => f.id === source).label}
+        />
+      )}
+
+      {items && mode === 'charts' && shown.length > 0 && (
         <>
           <Stats
             items={[

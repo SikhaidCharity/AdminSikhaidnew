@@ -429,3 +429,13 @@
 .adm-an-days .adm-sub { display: inline; }
 .adm-an-controls.adm-panel-pad { padding-top: 18px; padding-bottom: 18px; }
 .adm-an-title { margin-top: 16px; }
+.adm-an-report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.adm-an-report-head .adm-an-title { margin-bottom: 2px; }
+.adm-an-tabs { margin-top: 16px; }
+.adm-an-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+.adm-an-up { color: #15803d; font-weight: 700; }
+.adm-an-down { color: #b91c1c; font-weight: 700; }
+.adm-an-total td { font-weight: 700; background: var(--a-soft); }
+.adm-an-faded td { opacity: .55; }
+.adm-an-report td { white-space: nowrap; }
+.adm-an-days td:first-child { white-space: nowrap; }
