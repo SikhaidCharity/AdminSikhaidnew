@@ -5,10 +5,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoadState, PageHead, Stats, inr, useCollection } from '../_ui/shared';
 import { useAdmin } from '../_ui/AdminGate';
-import { donationView } from '@/lib/admin-sections';
+import { donationView, isFullAdmin } from '@/lib/admin-sections';
 import { UTM_FILTERS } from '@/lib/utm-filters';
 import { COMPARE_BY, addDays, baseSlug, dayOf, dimOf, longDay, monthName, monthOf, shortDay } from './analytics-data';
 import Report from './Report';
+import Donors from './Donors';
 
 // One colour per campaign, in the order they are picked.
 const COLORS = ['#e07b1a', '#3157d5', '#16a34a', '#c2255c', '#7c3aed', '#0e8a9a'];
@@ -140,6 +141,9 @@ export default function AnalyticsPage() {
   const totalAmount = shown.reduce((s, c) => s + c.amount, 0);
   const totalCount = shown.reduce((s, c) => s + c.n, 0);
   const periodText = range === 'month' ? monthName(month) : `Last ${range} days`;
+  const sourceText = (UTM_FILTERS.find((f) => f.id === source) || UTM_FILTERS[0]).id === 'all'
+    ? (mySources.length ? `Only ${mySources.map((id) => UTM_FILTERS.find((f) => f.id === id)?.label).filter(Boolean).join(', ')}` : 'All traffic')
+    : UTM_FILTERS.find((f) => f.id === source).label;
 
   return (
     <main className="adm-page">
@@ -153,6 +157,7 @@ export default function AnalyticsPage() {
           <div className="adm-quick-days" role="group" aria-label="View">
             <button type="button" aria-pressed={mode === 'charts'} onClick={() => setMode('charts')}>Charts</button>
             <button type="button" aria-pressed={mode === 'report'} onClick={() => setMode('report')}>Full report</button>
+            <button type="button" aria-pressed={mode === 'donors'} onClick={() => setMode('donors')}>Repeat donors</button>
           </div>
         </div>
         <div className="adm-an-row">
@@ -188,7 +193,7 @@ export default function AnalyticsPage() {
               </div>
             </>
           )}
-          {mode === 'report' && canUtm && <span className="adm-an-label">Traffic</span>}
+          {mode !== 'charts' && canUtm && <span className="adm-an-label">Traffic</span>}
           {canUtm && (
             <select aria-label="Ad source" value={source} onChange={(e) => setSource(e.target.value)}>
               {UTM_FILTERS.filter((f) => f.id === 'all' || !mySources.length || mySources.includes(f.id)).map((f) => (
@@ -239,9 +244,19 @@ export default function AnalyticsPage() {
           dims={dims}
           showAmount={view.amount}
           periodText={periodText}
-          sourceText={(UTM_FILTERS.find((f) => f.id === source) || UTM_FILTERS[0]).id === 'all'
-            ? (mySources.length ? `Only ${mySources.map((id) => UTM_FILTERS.find((f) => f.id === id)?.label).filter(Boolean).join(', ')}` : 'All traffic')
-            : UTM_FILTERS.find((f) => f.id === source).label}
+          sourceText={sourceText}
+        />
+      )}
+
+      {items && mode === 'donors' && (
+        <Donors
+          donations={donations}
+          start={start}
+          end={end}
+          periodText={periodText}
+          sourceText={sourceText}
+          showAmount={view.amount}
+          showNames={isFullAdmin(user) && view.details}
         />
       )}
 

@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import { afterDonation } from '@/lib/certificates';
 import { donorIdFor, recordDonation } from '@/lib/donors';
+import { tagDonors } from '@/lib/donor-tags';
 import {
   ORDERED,
   SINGLETONS,
@@ -50,7 +51,9 @@ export async function GET(request, { params }) {
   // Donations: only what this user may see (User Management → Donations view).
   if (collection === 'donations') {
     const view = donationView(user);
-    return Response.json(list.filter((d) => donationVisible(d, view)).map((d) => redactDonation(d, view)));
+    // who / punjabi: for Analytics → Repeat donors, which counts donors without needing their details.
+    const tagged = await tagDonors(list.filter((d) => donationVisible(d, view)));
+    return Response.json(tagged.map((d) => redactDonation(d, view)));
   }
   return Response.json(list);
 }
