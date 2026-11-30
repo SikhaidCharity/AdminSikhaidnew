@@ -293,6 +293,18 @@ function UserModal({ initial, onClose, onSaved }) {
             <div className="adm-perm-sub">
               <b>Which donations they can see, by ad source</b>
               <small className="adm-sub">Tick none to show donations from every source. Tick one or more to show only those.</small>
+              {(() => {
+                // One tap: only donations that came from an ad (any UTM tag), never organic or direct ones.
+                const paidOnly = JSON.stringify(form.donationView.utmSources || []) === '["paid"]';
+                return (
+                  <div className="adm-quick-days" role="group" aria-label="Traffic they can see">
+                    <button type="button" aria-pressed={!(form.donationView.utmSources || []).length}
+                      onClick={() => set('donationView', { ...form.donationView, utmSources: [] })}>All traffic</button>
+                    <button type="button" aria-pressed={paidOnly}
+                      onClick={() => set('donationView', { ...form.donationView, utmSources: ['paid'], utm: true })}>Paid ads only (no organic)</button>
+                  </div>
+                );
+              })()}
               <div className="adm-perm-grid">
                 {UTM_SOURCES.map((f) => {
                   const list = form.donationView.utmSources || [];

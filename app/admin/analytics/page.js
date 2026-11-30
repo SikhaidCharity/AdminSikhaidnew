@@ -26,12 +26,37 @@ const longDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-IN',
 const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 // Ad copies (langar-sewa-ad-1, …-testing-2) count under their campaign.
 const baseSlug = (slug) => String(slug || '').replace(/-(ad|testing)-?\d+-?$/, '');
+// Ad names as Meta sends them (Langar_Sewa_OT_Test_LP_11102026), easier to read with spaces.
+const tidy = (v) => String(v || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+const NO_TAG = '__none';
+
+// What to compare. Ad campaign, ad, type and source come from the UTM tags of each donation.
+const COMPARE_BY = [
+  { id: 'campaign', label: 'Campaign', hint: 'Langar Sewa, Mission Garmahat…',
+    key: (d) => baseSlug(d.causeSlug) || String(d.cause || 'Other').trim().toLowerCase(), name: (d, key) => String(d.cause || key).trim() },
+  { id: 'adCampaign', label: 'Ad campaign', utm: true, hint: 'Each campaign in Meta / Google Ads',
+    key: (d) => d.utm?.utm_campaign || NO_TAG, name: (d) => (d.utm?.utm_campaign ? tidy(d.utm.utm_campaign) : 'No ad (organic / direct)') },
+  { id: 'ad', label: 'Ad', utm: true, hint: 'Each ad, by its ad ID (utm_content)',
+    key: (d) => d.utm?.utm_content || NO_TAG,
+    name: (d) => (d.utm?.utm_content
+      ? (/^\d{6,}$/.test(d.utm.utm_content) ? `Ad …${d.utm.utm_content.slice(-6)}${d.utm.utm_campaign ? ` · ${tidy(d.utm.utm_campaign)}` : ''}` : tidy(d.utm.utm_content))
+      : 'No ad (organic / direct)') },
+  { id: 'type', label: 'Ad type', utm: true, hint: 'VA, Video, IMG…',
+    key: (d) => d.utm?.utm_medium || NO_TAG, name: (d) => d.utm?.utm_medium || 'No ad (organic / direct)' },
+  { id: 'source', label: 'Ad source', utm: true, hint: 'Meta, Instagram, Google…',
+    key: (d) => String(d.utm?.utm_source || '').toLowerCase() || NO_TAG, name: (d) => d.utm?.utm_source || 'No ad (organic / direct)' },
+];
+
+const dimOf = (id) => COMPARE_BY.find((c) => c.id === id) || COMPARE_BY[0];
+
 const short = (n) => (n >= 100000 ? `${(n / 100000).toFixed(n >= 1000000 ? 0 : 1)}L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
 
 export default function AnalyticsPage() {
   const { items, error, loading, reload } = useCollection('donations');
   const { user } = useAdmin();
   const view = donationView(user);
+  const canUtm = donationView(user).utm === true;
+  const mySources = view.utmSources;
   const [now] = useState(() => Date.now());
   const today = dayOf(now);
 
@@ -42,6 +67,11 @@ export default function AnalyticsPage() {
   const [chart, setChart] = useState('line');
   const [source, setSource] = useState('all');
   const [picked, setPicked] = useState(null); // null = the top 3 for these dates
+  const [by, setBy] = useState('campaign');
+  const dimId = canUtm ? by : 'campaign';
+  const dim = dimOf(dimId);
+  // Within one campaign only (e.g. compare the Langar ads with each other). '' = every campaign.
+  const [within, setWithin] = useState('');
 
   const { start, end } = useMemo(() => {
     if (range === 'month') {
@@ -61,32 +91,48 @@ export default function AnalyticsPage() {
 
   // Paid one-time and first monthly donations (no sign-ups waiting, no test payments), from this user's sources.
   const donations = useMemo(() => {
-    const filter = (view.utm && UTM_FILTERS.find((f) => f.id === source)) || UTM_FILTERS[0];
+    const filter = (canUtm && UTM_FILTERS.find((f) => f.id === source)) || UTM_FILTERS[0];
     return (items || []).filter((d) => d.paymentStatus !== 'mandate' && d.test !== true && d.extra?.test !== true
-      && (!view.utm || filter.test(d.utm || {})));
-  }, [items, source, view.utm]);
+      && (!canUtm || filter.test(d.utm || {})));
+  }, [items, source, canUtm]);
 
   // Every campaign in these dates: totals, and each day's donations and amount.
   const campaigns = useMemo(() => {
+    const dim = dimOf(dimId);
     const map = new Map();
     donations.forEach((d) => {
       const day = dayOf(d.createdAt);
       if (!day || day < start || day > end) return;
-      const key = baseSlug(d.causeSlug) || String(d.cause || 'Other').trim().toLowerCase();
+      if (within && dim.id !== 'campaign' && (baseSlug(d.causeSlug) || String(d.cause || 'Other').trim().toLowerCase()) !== within) return;
+      const key = dim.key(d);
       const c = map.get(key) || { key, names: new Map(), n: 0, amount: 0, byDay: {} };
       c.n += 1;
       c.amount += Number(d.grandTotal) || 0;
       const slot = c.byDay[day] || (c.byDay[day] = { n: 0, amount: 0 });
       slot.n += 1;
       slot.amount += Number(d.grandTotal) || 0;
-      const name = String(d.cause || key).trim();
+      const name = dim.name(d, key);
       c.names.set(name, (c.names.get(name) || 0) + 1);
       map.set(key, c);
     });
     return [...map.values()]
       .map((c) => ({ ...c, name: [...c.names].sort((a, b) => b[1] - a[1])[0][0] }))
       .sort((a, b) => (metric === 'amount' ? b.amount - a.amount : b.n - a.n));
-  }, [donations, start, end, metric]);
+  }, [donations, start, end, metric, dimId, within]);
+  // The website campaigns in these dates, for "Within".
+  const causes = useMemo(() => {
+    const map = new Map();
+    donations.forEach((d) => {
+      const day = dayOf(d.createdAt);
+      if (!day || day < start || day > end) return;
+      const key = baseSlug(d.causeSlug) || String(d.cause || 'Other').trim().toLowerCase();
+      if (!map.has(key)) map.set(key, { key, name: String(d.cause || key).trim(), n: 0 });
+      map.get(key).n += 1;
+    });
+    return [...map.values()].sort((a, b) => b.n - a.n);
+  }, [donations, start, end]);
+  const dims = COMPARE_BY.filter((c) => !c.utm || canUtm);
+  const changeBy = (id) => { setBy(id); setPicked(null); if (id === 'campaign') setWithin(''); };
 
   const shown = useMemo(() => {
     const keys = picked || campaigns.slice(0, 3).map((c) => c.key);
@@ -164,14 +210,30 @@ export default function AnalyticsPage() {
             <button type="button" aria-pressed={chart === 'line'} onClick={() => setChart('line')}>Line</button>
             <button type="button" aria-pressed={chart === 'bar'} onClick={() => setChart('bar')}>Bars</button>
           </div>
-          {view.utm && (
+          {canUtm && (
             <select aria-label="Ad source" value={source} onChange={(e) => setSource(e.target.value)}>
-              {UTM_FILTERS.filter((f) => f.id === 'all' || !view.utmSources.length || view.utmSources.includes(f.id)).map((f) => (
-                <option key={f.id} value={f.id}>{f.id === 'all' ? (view.utmSources.length ? 'All my sources' : 'All sources') : f.label}</option>
+              {UTM_FILTERS.filter((f) => f.id === 'all' || !mySources.length || mySources.includes(f.id)).map((f) => (
+                <option key={f.id} value={f.id}>{f.id === 'all' ? (mySources.length ? 'All my sources' : 'All sources') : f.label}</option>
               ))}
             </select>
           )}
         </div>
+        {dims.length > 1 && (
+          <div className="adm-an-row">
+            <span className="adm-an-label">Compare by</span>
+            <div className="adm-quick-days" role="group" aria-label="Compare by">
+              {dims.map((c) => (
+                <button key={c.id} type="button" title={c.hint} aria-pressed={dim.id === c.id} onClick={() => changeBy(c.id)}>{c.label}</button>
+              ))}
+            </div>
+            {dim.id !== 'campaign' && (
+              <select aria-label="Within campaign" value={within} onChange={(e) => { setWithin(e.target.value); setPicked(null); }}>
+                <option value="">Every campaign</option>
+                {causes.map((c) => <option key={c.key} value={c.key}>Only {c.name} ({c.n})</option>)}
+              </select>
+            )}
+          </div>
+        )}
         <div className="adm-an-row adm-an-picks">
           <span className="adm-an-label">Compare</span>
           {campaigns.length === 0 && <span className="adm-sub">No donations in these dates</span>}
@@ -194,7 +256,7 @@ export default function AnalyticsPage() {
           <Stats
             items={[
               { label: view.amount ? 'Amount (compared)' : 'Donations (compared)', value: view.amount ? inr(totalAmount) : totalCount.toLocaleString('en-IN'), hint: periodText, icon: view.amount ? 'rupee' : 'heart' },
-              { label: 'Donations', value: totalCount.toLocaleString('en-IN'), hint: `${shown.length} ${shown.length === 1 ? 'campaign' : 'campaigns'}`, icon: 'heart' },
+              { label: 'Donations', value: totalCount.toLocaleString('en-IN'), hint: `${shown.length} compared · by ${dim.label.toLowerCase()}`, icon: 'heart' },
               { label: metric === 'amount' ? 'Amount per day' : 'Donations per day', value: fmt((metric === 'amount' ? totalAmount : totalCount) / days.length), hint: `Over ${days.length} ${days.length === 1 ? 'day' : 'days'}`, icon: 'calendar' },
               ...(view.amount ? [{ label: 'Average donation', value: inr(totalCount ? totalAmount / totalCount : 0), hint: 'Amount ÷ donations', icon: 'support' }] : []),
             ]}
@@ -212,7 +274,7 @@ export default function AnalyticsPage() {
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Campaign</th>
+                    <th>{dim.label}</th>
                     <th>Donations</th>
                     {view.amount && <th>Amount</th>}
                     {view.amount && <th>Avg donation</th>}
