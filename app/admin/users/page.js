@@ -10,7 +10,7 @@ import {
 } from '../_ui/shared';
 
 const sectionLabel = Object.fromEntries(SECTIONS.map((s) => [s.key, s.label]));
-const DONATION_SECTIONS = ['donations', 'monthly-donations'];
+const DONATION_SECTIONS = ['donations', 'monthly-donations', 'analytics'];
 const seesDonations = (sections = []) => sections.some((s) => DONATION_SECTIONS.includes(s));
 // "Donations: no amount, no UTM" for the users table.
 function donationNote(u) {
@@ -277,7 +277,7 @@ function UserModal({ initial, onClose, onSaved }) {
 
         {form.role === 'editor' && seesDonations(form.sections) && (
           <fieldset className="adm-perm">
-            <legend>In Donations and Monthly Donations, they can see</legend>
+            <legend>In Donations, Monthly Donations and Analytics, they can see</legend>
             <div className="adm-perm-grid" style={{ gridTemplateColumns: '1fr' }}>
               {DONATION_VIEW.map((v) => (
                 <label key={v.key} className="adm-check">

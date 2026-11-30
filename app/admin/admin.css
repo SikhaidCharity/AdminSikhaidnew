@@ -401,3 +401,31 @@
 .adm-campaign-sum .adm-row-on td { background: rgba(99, 102, 241, 0.08); }
 .adm-campaign-sum .adm-link { font-weight: 700; text-align: left; }
 .adm-avg-per { align-items: center; margin-bottom: 10px; }
+
+/* Analytics */
+.adm-an-controls { display: grid; gap: 12px; margin-bottom: 18px; }
+.adm-an-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.adm-an-row .adm-quick-days { flex-basis: auto; }
+.adm-an-row select { min-height: 36px; border: 1px solid var(--a-line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #fff; color: inherit; }
+.adm-an-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--a-muted); min-width: 64px; }
+.adm-an-chip { --c: var(--a-muted); display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--a-line); background: #fff; color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.adm-an-chip i { width: 10px; height: 10px; border-radius: 50%; background: #cfd3e3; }
+.adm-an-chip small { color: var(--a-muted); font-weight: 500; }
+.adm-an-chip[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); }
+.adm-an-chip[aria-pressed="true"] i { background: var(--c); }
+.adm-an-chip:disabled { opacity: .45; cursor: not-allowed; }
+.adm-an-title { margin: 0 0 8px; font-size: 17px; }
+.adm-an-note { margin: -4px 0 10px; }
+.adm-an-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.adm-an-legend span, .adm-an-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.adm-an-legend i, .adm-an-tip i, .adm-an-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.adm-an-dot { margin-right: 8px; }
+.adm-an-chart { position: relative; width: 100%; overflow: hidden; touch-action: pan-y; }
+.adm-an-chart svg { display: block; }
+.adm-an-tip { position: absolute; top: 8px; transform: translateX(-50%); display: grid; gap: 4px; min-width: 170px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--a-line); box-shadow: 0 6px 18px rgba(18, 26, 74, .14); font-size: 12.5px; pointer-events: none; }
+.adm-an-tip em { margin-left: auto; padding-left: 12px; font-style: normal; font-weight: 700; }
+.adm-an-days td.adm-an-win { background: color-mix(in srgb, var(--c) 14%, #fff); font-weight: 700; }
+.adm-page > .adm-panel + .adm-panel { margin-top: 18px; }
+.adm-an-days .adm-sub { display: inline; }
+.adm-an-controls.adm-panel-pad { padding-top: 18px; padding-bottom: 18px; }
+.adm-an-title { margin-top: 16px; }
