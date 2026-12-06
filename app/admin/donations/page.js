@@ -164,6 +164,7 @@ export default function DonationsPage() {
       ['Date', (d) => formatDate(d.createdAt, true)],
       ...(view.details ? [['Donor Name', (d) => d.donor?.name], ['Email', (d) => d.donor?.email], ['Phone', (d) => d.donor?.phone], ['PAN', (d) => d.donor?.pan]] : []),
       ['Campaign', (d) => d.cause],
+      ['Student adopted', (d) => d.student?.name || ''],
       ['Payment Type', (d) => (d.isMonthly ? 'Monthly Recurring' : 'One-Time Donation')],
       ...(view.amount ? [['To the cause', (d) => d.amount], ['Support to SikhAid', (d) => d.tipAmt], ['Total', (d) => d.grandTotal]] : []),
       ...(view.details ? [['Payment ID', (d) => d.razorpayPaymentId]] : []),
@@ -399,6 +400,8 @@ export default function DonationsPage() {
             {view.amount && <Row label="Support to SikhAid" value={inr(open.tipAmt)} />}
             <Row label="Payment Type" value={open.isMonthly ? 'Monthly Recurring' : 'One-Time Donation'} />
             <Row label="Campaign" value={open.cause} />
+            {open.student?.name && <Row label="Student adopted" value={open.student.name} />}
+            {open.plan && <Row label="Plan" value={{ 'one-month': '1 month fees', monthly: 'Every month', yearly: 'Full year' }[open.plan] || open.plan} />}
             <Row label="Receipt" value={open.receiptNo} />
             <Row label="Sent on WhatsApp" value={whatsappText(open.whatsapp)} />
             <Row label="Full Name" value={open.donor?.name} />

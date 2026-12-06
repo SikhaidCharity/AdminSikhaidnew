@@ -64,6 +64,12 @@ function toRecord(form) {
   if (changed(updates, original.updates)) {
     record.updates = updates.map((u) => ({ ...u, title: `Update - ${u.date}` }));
   }
+  // Students to Adopt: each keeps a fixed id (the website's adopt links and donations use it).
+  if (Array.isArray(form.students)) {
+    record.students = form.students
+      .filter((st) => String(st.name || '').trim())
+      .map((st) => ({ ...st, name: String(st.name).trim(), id: st.id || `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` }));
+  }
   return record;
 }
 
@@ -437,6 +443,36 @@ function CampaignForm({ initial, onCancel, onSaved }) {
             </>
           )}
         />
+
+        {/* Adopt a Child (SikhAid Siksha): the students shown on /campaigns/<slug>/adopt. */}
+        {(form.slug === 'sikhaid-siksha' || form.students?.length > 0) && (
+          <Repeater
+            title="Students to Adopt"
+            hint="Shown on the campaign's Adopt a Child page. Tick Adopted once a student has a sponsor; they stay on the page marked Adopted. Remove a student to take them off the page."
+            items={form.students || []}
+            blank={{ name: '', age: '', grade: '', school: '', location: '', about: '', img: '', adopted: false }}
+            onChange={(list) => set('students', list)}
+            render={(item, update) => (
+              <>
+                <div className="adm-grid-2">
+                  <Field label="Name"><input type="text" value={item.name || ''} onChange={(e) => update({ name: e.target.value })} /></Field>
+                  <Field label="Age"><input type="text" placeholder="11" value={item.age || ''} onChange={(e) => update({ age: e.target.value })} /></Field>
+                  <Field label="Class"><input type="text" placeholder="Class 6" value={item.grade || ''} onChange={(e) => update({ grade: e.target.value })} /></Field>
+                  <Field label="School"><input type="text" value={item.school || ''} onChange={(e) => update({ school: e.target.value })} /></Field>
+                  <Field label="Location"><input type="text" placeholder="Cuttack, Odisha" value={item.location || ''} onChange={(e) => update({ location: e.target.value })} /></Field>
+                </div>
+                <Field label="About the student" hint="Two or three short lines: their dream, their family, why the fees matter.">
+                  <textarea rows={3} value={item.about || ''} onChange={(e) => update({ about: e.target.value })} />
+                </Field>
+                <MediaInput label="Photo" value={item.img} onChange={(url) => update({ img: url })} />
+                <label className="adm-check">
+                  <input type="checkbox" checked={Boolean(item.adopted)} onChange={(e) => update({ adopted: e.target.checked })} />
+                  Adopted (has a sponsor)
+                </label>
+              </>
+            )}
+          />
+        )}
 
         <Repeater
           title="Gallery Images"
